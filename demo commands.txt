@@ -1,0 +1,151 @@
+cd Truth-Tracker-RAG
+
+cd truth-tracker-backend
+
+source venv/bin/activate   (if you are already in backend)
+
+source truth-tracker-backend/venv/bin/activate
+
+python -m uvicorn app.main:app --reload --port 8001
+
+curl -X POST "http://127.0.0.1:8001/ingest" \
+  -H "Content-Type: application/json" \
+  -d '{"claim": "کل سے اسکول بند ہیں"}'
+
+  curl -X POST "http://127.0.0.1:8001/ingest" \
+  -H "Content-Type: application/json" \
+  -d '{"claim": "The State Bank cut the policy rate"}'
+
+  curl -X POST "http://127.0.0.1:8001/ingest" \
+  -H "Content-Type: application/json" \
+  -d '{"claim": "Kal se schools band hain"}'
+
+python -c 'from app.retriever import fetch_news_articles; arts = fetch_news_articles("State Bank policy rate Pakistan", max_articles=10); print("Count:", len(arts)); print("First title:", arts[0]["title"] if arts else "None")'
+
+python -c 'from app.retriever import fetch_news_articles; from app.chunker import chunk_articles; arts = fetch_news_articles("State Bank policy rate Pakistan", max_articles=10); chunks = chunk_articles(arts, chunk_size=500, chunk_overlap=50); print("Articles:", len(arts), "| Chunks:", len(chunks)); print("First chunk len:", chunks[0]["char_length"] if chunks else 0)'
+
+cd truth-tracker-backend
+source venv/bin/activate
+pip install requests python-dotenv
+
+## for component 1 alone 
+python -c '
+import json
+from app.cleaner import clean_claim
+from app.language_detector import detect_language
+from app.translator import translate_to_english
+
+sample_claims = [
+    "State Bank policy rate Pakistan!! https://example.com",
+    "اسٹیٹ بینک نے پالیسی ریٹ برقرار رکھا",
+    "Aaj policy rate mein kya tabdeeli hai"
+]
+
+results = []
+for raw in sample_claims:
+    cleaned = clean_claim(raw)
+    lang = detect_language(cleaned)
+    english_claim = translate_to_english(cleaned, lang)
+    results.append({
+        "original_claim": raw,
+        "cleaned_claim": cleaned,
+        "detected_language": lang,
+        "english_claim": english_claim
+    })
+
+print(json.dumps({"component": "Component 1 (Clean, Detect, Translate)", "samples": results}, indent=2, ensure_ascii=False))
+'
+## now for component 2 alone
+
+python -c '
+import json
+from app.retriever import fetch_news_articles
+from app.chunker import chunk_articles
+from app.embedder import embed_claim_and_chunks
+
+claim = "State Bank policy rate Pakistan"
+articles = fetch_news_articles(claim, max_articles=10)
+chunks = chunk_articles(articles, chunk_size=500, chunk_overlap=50)
+embedded = embed_claim_and_chunks(claim, chunks)
+
+clean_output = {
+    "component": "Component 2 (Retrieval & Vectorization)",
+    "claim": embedded["claim"],
+    "embedding_model": embedded["model"],
+    "embedding_dimension": embedded["embedding_dim"],
+    "articles_fetched": len(articles),
+    "chunks_created": len(embedded["chunks"]),
+    "claim_vector_sample_5": [round(x, 4) for x in embedded["claim_embedding"][:5]],
+    "chunks_preview": [
+        {
+            "article_index": c["article_index"],
+            "chunk_index": c["chunk_index"],
+            "source": c["source"],
+            "title": c["title"],
+            "char_length": c["char_length"],
+            "embedding_dim": c["embedding_dim"],
+            "text_preview": c["text"][:140] + ("..." if len(c["text"]) > 140 else ""),
+        }
+        for c in embedded["chunks"][:4]
+    ],
+}
+
+print(json.dumps(clean_output, indent=2, ensure_ascii=False))
+'
+## for component 1 and 2 combine 
+python -c '
+import json, re
+from app.cleaner import clean_claim
+from app.language_detector import detect_language
+from app.translator import translate_to_english
+from app.retriever import fetch_news_articles
+from app.chunker import chunk_articles
+from app.embedder import embed_claim_and_chunks
+
+raw_claim = "اسٹیٹ بینک نے پالیسی ریٹ برقرار رکھا!!"
+
+# --- Component 1: Clean -> Detect -> Translate ---
+cleaned = clean_claim(raw_claim)
+lang = detect_language(cleaned)
+english_claim = translate_to_english(cleaned, lang)
+
+# Clean trailing punctuation for a better search query while preserving english_claim
+search_query = re.sub(r"[!?.,]+$", "", english_claim).strip()
+
+# --- Component 2: Retrieve -> Chunk -> Embed ---
+articles = fetch_news_articles(search_query, max_articles=10)
+chunks = chunk_articles(articles, chunk_size=500, chunk_overlap=50)
+embedded = embed_claim_and_chunks(search_query, chunks)
+
+combined_output = {
+    "pipeline": "Component 1 -> Component 2 (Integrated Demo)",
+    "component_1": {
+        "original_claim": raw_claim,
+        "cleaned_claim": cleaned,
+        "detected_language": lang,
+        "english_claim": english_claim,
+    },
+    "component_2": {
+        "query_used": search_query,
+        "embedding_model": embedded["model"],
+        "embedding_dimension": embedded["embedding_dim"],
+        "articles_fetched": len(articles),
+        "chunks_created": len(embedded["chunks"]),
+        "claim_vector_sample_5": [round(x, 4) for x in embedded["claim_embedding"][:5]],
+        "chunks_preview": [
+            {
+                "article_index": c["article_index"],
+                "chunk_index": c["chunk_index"],
+                "source": c["source"],
+                "title": c["title"],
+                "char_length": c["char_length"],
+                "embedding_dim": c["embedding_dim"],
+                "text_preview": c["text"][:140] + ("..." if len(c["text"]) > 140 else ""),
+            }
+            for c in embedded["chunks"][:3]
+        ],
+    },
+}
+
+print(json.dumps(combined_output, indent=2, ensure_ascii=False))
+'
