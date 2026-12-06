@@ -1,7 +1,17 @@
+# Web API & Validation
 fastapi==0.115.0
 uvicorn==0.30.6
 pydantic==2.9.2
+python-dotenv==1.0.1
+
+# Component 1: Cleaning, Language Detection & Translation
 deep-translator==1.11.4
 langdetect==1.0.9
 pyspellchecker==0.8.1
-python-dotenv==1.0.1
+
+# Component 2: Retrieval, Chunking & Embeddings
+requests==2.34.2
+langchain-text-splitters==1.2.0
+numpy==1.26.4
+transformers<4.46
+sentence-transformers<3.2
