@@ -17,7 +17,7 @@ def translate_to_english(text: str, detected_language: str) -> str:
     source_lang = "ur" if detected_language == "Urdu" else "auto"
 
     # 1. Primary: GoogleTranslator with brief retry on temporary rate-limits
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             translated = GoogleTranslator(source=source_lang, target="en").translate(text)
             if translated and translated.strip():
