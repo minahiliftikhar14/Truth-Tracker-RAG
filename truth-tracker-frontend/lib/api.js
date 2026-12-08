@@ -1,6 +1,6 @@
 import { LANGUAGES } from "@/lib/constants";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 
 /**
